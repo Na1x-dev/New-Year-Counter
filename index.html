@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Обратный отсчёт до Нового года</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    :root { --bg-top: #071318; --gold: #f5d061; --red-festive: #d92638; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+    body {
+      background: radial-gradient(circle at 50% 25%, #163b33 0%, var(--bg-top) 55%, #04090c 100%);
+      color: #fff; font-family: 'Montserrat', sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; user-select: none;
+    }
+    .aurora {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0; filter: blur(30px);
+      background:
+        radial-gradient(ellipse at 20% 20%, rgba(217, 38, 56, 0.16), transparent 50%),
+        radial-gradient(ellipse at 80% 30%, rgba(245, 208, 97, 0.14), transparent 50%),
+        radial-gradient(ellipse at 50% 85%, rgba(22, 120, 75, 0.22), transparent 55%);
+      animation: auroraMove 12s ease-in-out infinite alternate;
+    }
+    @keyframes auroraMove { 0% { transform: scale(1) translateY(0); } 100% { transform: scale(1.08) translateY(-15px); } }
+    #snow-canvas, #fireworks-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #snow-canvas { z-index: 2; }
+    #fireworks-canvas { z-index: 15; }
+    .garland {
+      position: fixed; top: 0; left: 0; width: 100%; height: 46px;
+      display: flex; justify-content: space-around; z-index: 10; pointer-events: none; padding: 0 8px;
+    }
+    .garland::before {
+      content: ''; position: absolute; top: -12px; left: -2%; width: 104%; height: 24px;
+      border-bottom: 3px solid #1e2d24; border-radius: 50%;
+    }
+    .bulb {
+      position: relative; width: 12px; height: 19px;
+      border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; margin-top: 10px;
+      animation: glow 1.8s infinite alternate;
+    }
+    .bulb::before { content: ''; position: absolute; top: -4px; left: 2.5px; width: 7px; height: 5px; background: #2b3a30; border-radius: 2px; }
+    .bulb:nth-child(4n+1) { background: #ff3b5c; box-shadow: 0 0 15px #ff3b5c; }
+    .bulb:nth-child(4n+2) { background: #ffd166; box-shadow: 0 0 15px #ffd166; animation-delay: 0.45s; }
+    .bulb:nth-child(4n+3) { background: #06d6a0; box-shadow: 0 0 15px #06d6a0; animation-delay: 0.9s; }
+    .bulb:nth-child(4n+4) { background: #4cc9f0; box-shadow: 0 0 15px #4cc9f0; animation-delay: 1.35s; }
+    @keyframes glow { 0% { opacity: 0.45; transform: scale(0.92); } 100% { opacity: 1; transform: scale(1.08); } }
+    .corner-decor {
+      position: fixed; width: clamp(105px, 16vw, 210px); height: clamp(105px, 16vw, 210px);
+      pointer-events: none; z-index: 4; filter: drop-shadow(0 10px 18px rgba(0,0,0,0.6));
+    }
+    .corner-tl { top: -8px; left: -8px; }
+    .corner-tr { top: -8px; right: -8px; transform: scaleX(-1); }
+    .ornament-swing { transform-origin: 50% 0%; animation: swing 4s ease-in-out infinite alternate; }
+    @keyframes swing { 0% { transform: rotate(-4deg); } 100% { transform: rotate(4deg); } }
+    .container {
+      position: relative; z-index: 8; text-align: center; padding: 46px 16px 64px;
+      max-width: 1120px; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    h1 {
+      font-family: 'Cinzel', serif; font-size: clamp(1.5rem, 4.4vw, 3.4rem); font-weight: 900;
+      background: linear-gradient(180deg, #fff9db 0%, #f5d061 50%, #c99116 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 6px; line-height: 1.18;
+    }
+    .subtitle { color: #cbd5e1; font-size: clamp(0.8rem, 1.6vw, 1.02rem); margin-bottom: 18px; opacity: 0.9; }
+    .mode-switcher { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 24px; }
+    .mode-btn {
+      background: rgba(19, 32, 30, 0.65); border: 1px solid rgba(245, 208, 97, 0.28); color: #e2e8f0;
+      padding: 6px 12px; border-radius: 10px; font-family: 'Montserrat', sans-serif;
+      font-size: clamp(0.73rem, 1.4vw, 0.82rem); font-weight: 600; cursor: pointer; transition: all 0.2s ease; backdrop-filter: blur(6px);
+    }
+    .mode-btn:hover { border-color: var(--gold); color: #fff; }
+    .mode-btn.active {
+      background: linear-gradient(135deg, rgba(245, 208, 97, 0.28), rgba(217, 38, 56, 0.28));
+      border-color: var(--gold); color: var(--gold); box-shadow: 0 0 15px rgba(245, 208, 97, 0.22);
+    }
+    .countdown-wrapper { display: flex; justify-content: center; align-items: center; gap: clamp(12px, 2.8vw, 28px); flex-wrap: wrap; }
+    .time-block { display: flex; flex-direction: column; align-items: center; }
+    .flip-card {
+      position: relative; display: inline-flex; align-items: center; justify-content: center;
+      min-width: clamp(90px, 16vw, 175px); height: clamp(102px, 19vh, 205px); padding: 0 clamp(14px, 2.5vw, 28px);
+      perspective: 1200px; border-radius: 18px; background: #0e1317;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65), 0 0 0 2px rgba(245, 208, 97, 0.35), 0 0 25px rgba(245, 208, 97, 0.15);
+      font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: clamp(2.5rem, 7vw, 6.2rem);
+      font-variant-numeric: tabular-nums; line-height: 1;
+    }
+    .card-sizer { visibility: hidden; white-space: nowrap; pointer-events: none; }
+    .flip-card.dynamic-size {
+      min-width: clamp(120px, 22vw, 220px); max-width: 94vw; padding: 0 clamp(18px, 3.8vw, 42px);
+      height: clamp(110px, 21vh, 215px); font-size: clamp(2rem, 7.8vw, 5.8rem);
+    }
+    .flip-card.dynamic-size.len-long { font-size: clamp(1.5rem, 6.4vw, 5.2rem); padding: 0 clamp(14px, 3vw, 36px); }
+    .flip-card::before, .flip-card::after {
+      content: ''; position: absolute; top: 50%; width: 7px; height: 16px;
+      background: linear-gradient(180deg, #f5d061, #8a6208); transform: translateY(-50%); z-index: 10; border-radius: 3px;
+    }
+    .flip-card::before { left: -4px; }
+    .flip-card::after { right: -4px; }
+    .half { position: absolute; left: 0; width: 100%; height: 50%; overflow: hidden; display: flex; justify-content: center; color: #fffdf5; backface-visibility: hidden; }
+    .half span {
+      position: absolute; left: 0; width: 100%; height: 200%; display: flex; align-items: center;
+      justify-content: center; white-space: nowrap; text-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+    .top { top: 0; background: linear-gradient(180deg, #242f38 0%, #171f26 100%); border-radius: 18px 18px 0 0; border-bottom: 1px solid rgba(0, 0, 0, 0.7); transform-origin: 50% 100%; }
+    .top span { top: 0; }
+    .bottom { bottom: 0; background: linear-gradient(180deg, #13191f 0%, #1c252d 100%); border-radius: 0 0 18px 18px; border-top: 1px solid rgba(255, 255, 255, 0.08); transform-origin: 50% 0%; }
+    .bottom span { bottom: 0; }
+    .hinge { position: absolute; top: 50%; left: 0; width: 100%; height: 2px; background: rgba(0, 0, 0, 0.75); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08); z-index: 8; transform: translateY(-50%); }
+    .flip-top { z-index: 5; animation: flipTopDown 0.3s cubic-bezier(0.37, 0.01, 0.94, 0.35) forwards; }
+    .flip-bottom { z-index: 6; transform: rotateX(90deg); animation: flipBottomDown 0.3s 0.3s cubic-bezier(0.15, 0.45, 0.28, 1) forwards; }
+    @keyframes flipTopDown { 0% { transform: rotateX(0deg); filter: brightness(1); } 100% { transform: rotateX(-90deg); filter: brightness(0.45); } }
+    @keyframes flipBottomDown { 0% { transform: rotateX(90deg); filter: brightness(0.5); } 100% { transform: rotateX(0deg); filter: brightness(1); } }
+    .label { margin-top: 10px; font-size: clamp(0.72rem, 1.4vw, 0.92rem); font-weight: 700; text-transform: uppercase; letter-spacing: 2.5px; color: var(--gold); text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
+
+    /* Селект под счётчиком */
+    .custom-select-wrapper { position: relative; display: inline-block; margin-top: clamp(18px, 3vh, 30px); z-index: 30; max-width: 100%; }
+    .custom-select-trigger {
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      background: rgba(14, 28, 25, 0.85); border: 1px solid rgba(245, 208, 97, 0.42);
+      padding: 9px 16px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(12px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); transition: all 0.25s ease;
+    }
+    .custom-select-trigger:hover, .custom-select-wrapper.open .custom-select-trigger {
+      border-color: var(--gold); background: rgba(20, 38, 34, 0.96); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 20px rgba(245, 208, 97, 0.25);
+    }
+    .trigger-city { color: var(--gold); font-weight: 700; font-size: 0.9rem; }
+    .trigger-utc { font-size: 0.72rem; font-weight: 700; color: #fff; background: rgba(245, 208, 97, 0.18); border: 1px solid rgba(245, 208, 97, 0.35); padding: 2px 7px; border-radius: 6px; }
+    .city-local-time { font-size: 0.8rem; color: #cbd5e1; border-left: 1px solid rgba(255, 255, 255, 0.2); padding-left: 10px; font-variant-numeric: tabular-nums; }
+    .trigger-arrow { width: 8px; height: 8px; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: rotate(45deg) translateY(-2px); transition: transform 0.3s ease; margin-left: 2px; }
+    .custom-select-wrapper.open .trigger-arrow { transform: rotate(-135deg) translateY(-2px); }
+    .custom-select-dropdown {
+      position: absolute; top: calc(100% + 8px); bottom: auto; left: 50%;
+      transform: translateX(-50%) translateY(-8px) scale(0.97); width: min(420px, 92vw);
+      background: rgba(11, 23, 21, 0.97); border: 1px solid rgba(245, 208, 97, 0.45); border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.88); backdrop-filter: blur(18px);
+      opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.22s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.22s;
+      overflow: hidden; text-align: left; display: flex; flex-direction: column;
+    }
+    .custom-select-wrapper.drop-up .custom-select-dropdown { top: auto; bottom: calc(100% + 8px); transform: translateX(-50%) translateY(8px) scale(0.97); }
+    .custom-select-wrapper.open .custom-select-dropdown { opacity: 1; visibility: visible; pointer-events: auto; transform: translateX(-50%) translateY(0) scale(1); }
+    .dropdown-search-box { padding: 10px 14px; border-bottom: 1px solid rgba(245, 208, 97, 0.18); background: rgba(7, 15, 14, 0.75); display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .dropdown-search-input { width: 100%; background: transparent; border: none; outline: none; color: #fff; font-family: 'Montserrat', sans-serif; font-size: 0.88rem; }
+    .dropdown-list {
+      max-height: 220px; overflow-y: auto; padding: 8px; touch-action: none; overscroll-behavior: contain;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 5%, black 95%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, black 5%, black 95%, transparent 100%);
+    }
+    .dropdown-list::-webkit-scrollbar { width: 5px; }
+    .dropdown-list::-webkit-scrollbar-thumb { background: rgba(245, 208, 97, 0.45); border-radius: 999px; }
+    .dropdown-item { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-radius: 10px; cursor: pointer; transition: background 0.2s ease, transform 0.2s ease; gap: 8px; margin-bottom: 2px; }
+    .dropdown-item:hover { background: rgba(245, 208, 97, 0.14); transform: translateX(3px); }
+    .dropdown-item.selected { background: linear-gradient(90deg, rgba(245, 208, 97, 0.24), rgba(217, 38, 56, 0.18)); border: 1px solid rgba(245, 208, 97, 0.45); }
+    .item-city { font-weight: 600; font-size: 0.88rem; color: #f8fafc; display: block; }
+    .dropdown-item.selected .item-city { color: var(--gold); }
+    .item-sub { font-size: 0.72rem; color: #94a3b8; }
+    .item-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .item-live-clock { font-size: 0.78rem; font-weight: 600; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+    .item-utc-badge { font-size: 0.7rem; font-weight: 700; color: var(--gold); background: rgba(245, 208, 97, 0.12); padding: 3px 6px; border-radius: 6px; min-width: 52px; text-align: center; }
+    .dropdown-empty { padding: 18px; text-align: center; color: #94a3b8; font-size: 0.85rem; }
+
+    .controls { position: fixed; bottom: 14px; right: 16px; z-index: 20; display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      background: rgba(19, 32, 30, 0.85); border: 1px solid rgba(245, 208, 97, 0.4); color: #fff;
+      padding: 8px 13px; border-radius: 12px; font-family: 'Montserrat', sans-serif; font-size: 0.8rem;
+      font-weight: 600; cursor: pointer; backdrop-filter: blur(8px); transition: all 0.2s ease;
+    }
+    .btn:hover { background: rgba(245, 208, 97, 0.2); border-color: var(--gold); transform: translateY(-2px); }
+
+    .celebration-overlay {
+      position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; background: radial-gradient(circle at center, rgba(16, 36, 28, 0.7), rgba(5, 10, 14, 0.93));
+      opacity: 0; pointer-events: none; transition: opacity 1s ease;
+    }
+    .celebration-overlay.active { opacity: 1; pointer-events: auto; }
+    .celebration-title {
+      font-family: 'Cinzel', serif; font-size: clamp(2rem, 6.5vw, 5rem); font-weight: 900;
+      background: linear-gradient(90deg, #fff6cc, #f5d061, #ff7b7b, #f5d061, #fff6cc);
+      background-size: 200% auto; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      animation: shineText 3s linear infinite; margin-bottom: 16px;
+    }
+    @keyframes shineText { to { background-position: 200% center; } }
+    .celebration-wish { max-width: 660px; font-size: clamp(1rem, 2.2vw, 1.3rem); line-height: 1.65; color: #f8fafc; margin-bottom: 26px; }
+
+    @media (max-width: 640px) {
+      .container { padding: 42px 12px 62px; }
+      .subtitle { margin-bottom: 14px; }
+      .mode-switcher { margin-bottom: 18px; }
+      #standard-wrapper { display: grid; grid-template-columns: repeat(2, minmax(115px, 150px)); gap: 12px; justify-content: center; }
+      #standard-wrapper .flip-card { width: 100%; min-width: unset; height: 96px; font-size: 2.6rem; padding: 0 8px; }
+      .custom-select-wrapper { margin-top: 18px; }
+      .custom-select-trigger { flex-wrap: wrap; border-radius: 16px; padding: 7px 12px; gap: 4px 8px; }
+      .city-local-time { border-left: none; padding-left: 0; width: 100%; font-size: 0.74rem; }
+      .controls { left: 0; right: 0; bottom: 10px; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div class="aurora"></div>
+  <canvas id="snow-canvas"></canvas>
+  <canvas id="fireworks-canvas"></canvas>
+  <div class="garland" id="garland"></div>
+
+  <svg class="corner-decor corner-tl" viewBox="0 0 200 200" fill="none">
+    <path d="M-10,10 Q70,20 150,-10 Q90,55 10,140 Z" fill="#0f3d28"/>
+    <path d="M-10,0 Q85,40 175,15 Q100,75 25,170 Z" fill="#175236"/>
+    <path d="M0,0 Q60,65 130,65 Q75,95 45,165 Z" fill="#1e6b47"/>
+    <g class="ornament-swing" style="transform-origin: 85px 45px;">
+      <line x1="85" y1="45" x2="85" y2="85" stroke="#f5d061" stroke-width="2"/>
+      <circle cx="85" cy="102" r="18" fill="url(#redBall)"/>
+      <rect x="81" y="81" width="8" height="5" rx="1" fill="#f5d061"/>
+    </g>
+    <g class="ornament-swing" style="transform-origin: 42px 80px; animation-delay: 0.8s;">
+      <line x1="42" y1="80" x2="42" y2="115" stroke="#f5d061" stroke-width="2"/>
+      <circle cx="42" cy="129" r="14" fill="url(#goldBall)"/>
+      <rect x="38" y="112" width="8" height="4" rx="1" fill="#f5d061"/>
+    </g>
+    <defs>
+      <radialGradient id="redBall" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#ff8fa3"/><stop offset="45%" stop-color="#d92638"/><stop offset="100%" stop-color="#6b0510"/></radialGradient>
+      <radialGradient id="goldBall" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fff9db"/><stop offset="50%" stop-color="#f5d061"/><stop offset="100%" stop-color="#8c6205"/></radialGradient>
+    </defs>
+  </svg>
+
+  <svg class="corner-decor corner-tr" viewBox="0 0 200 200" fill="none">
+    <path d="M-10,10 Q70,20 150,-10 Q90,55 10,140 Z" fill="#0f3d28"/>
+    <path d="M-10,0 Q85,40 175,15 Q100,75 25,170 Z" fill="#175236"/>
+    <path d="M0,0 Q60,65 130,65 Q75,95 45,165 Z" fill="#1e6b47"/>
+    <g class="ornament-swing" style="transform-origin: 85px 45px; animation-delay: 0.4s;">
+      <line x1="85" y1="45" x2="85" y2="85" stroke="#f5d061" stroke-width="2"/>
+      <circle cx="85" cy="102" r="18" fill="url(#goldBall)"/>
+      <rect x="81" y="81" width="8" height="5" rx="1" fill="#f5d061"/>
+    </g>
+    <g class="ornament-swing" style="transform-origin: 42px 80px; animation-delay: 1.2s;">
+      <line x1="42" y1="80" x2="42" y2="115" stroke="#f5d061" stroke-width="2"/>
+      <circle cx="42" cy="129" r="14" fill="url(#redBall)"/>
+      <rect x="38" y="112" width="8" height="4" rx="1" fill="#f5d061"/>
+    </g>
+  </svg>
+
+  <main class="container">
+    <h1 id="main-title">До Нового 2027 года</h1>
+    <p class="subtitle">Пусть каждая секунда приближает исполнение самых заветных желаний</p>
+
+    <div class="mode-switcher">
+      <button class="mode-btn active" data-mode="standard">📅 Классика</button>
+      <button class="mode-btn" data-mode="hours">⏳ Часы</button>
+      <button class="mode-btn" data-mode="minutes">⏱️ Минуты</button>
+      <button class="mode-btn" data-mode="seconds">⚡ Секунды</button>
+      <button class="mode-btn" data-mode="ms">🚀 Миллисекунды</button>
+    </div>
+
+    <div class="countdown-wrapper" id="standard-wrapper">
+      <div class="time-block"><div class="flip-card" id="card-days"><span class="card-sizer">00</span><div class="half top"><span>00</span></div><div class="half bottom"><span>00</span></div><div class="hinge"></div></div><div class="label" id="label-days">Дней</div></div>
+      <div class="time-block"><div class="flip-card" id="card-hours"><span class="card-sizer">00</span><div class="half top"><span>00</span></div><div class="half bottom"><span>00</span></div><div class="hinge"></div></div><div class="label" id="label-hours">Часов</div></div>
+      <div class="time-block"><div class="flip-card" id="card-minutes"><span class="card-sizer">00</span><div class="half top"><span>00</span></div><div class="half bottom"><span>00</span></div><div class="hinge"></div></div><div class="label" id="label-minutes">Минут</div></div>
+      <div class="time-block"><div class="flip-card" id="card-seconds"><span class="card-sizer">00</span><div class="half top"><span>00</span></div><div class="half bottom"><span>00</span></div><div class="hinge"></div></div><div class="label" id="label-seconds">Секунд</div></div>
+    </div>
+
+    <div class="countdown-wrapper" id="single-wrapper" style="display: none;">
+      <div class="time-block"><div class="flip-card dynamic-size" id="card-single"><span class="card-sizer">0</span><div class="half top"><span>0</span></div><div class="half bottom"><span>0</span></div><div class="hinge"></div></div><div class="label" id="label-single">Осталось</div></div>
+    </div>
+
+    <div class="custom-select-wrapper" id="custom-tz-select">
+      <div class="custom-select-trigger" id="tz-trigger" tabindex="0">
+        <span>🌍</span>
+        <span class="trigger-city" id="trigger-city-name">Ваш часовой пояс</span>
+        <span class="trigger-utc" id="trigger-utc-badge">AUTO</span>
+        <span class="city-local-time" id="city-local-time">Сейчас там: --:--:--</span>
+        <span class="trigger-arrow"></span>
+      </div>
+      <div class="custom-select-dropdown" id="tz-dropdown">
+        <div class="dropdown-search-box">
+          <span>🔍</span>
+          <input type="text" class="dropdown-search-input" id="tz-search-input" placeholder="Поиск города или UTC+3..." autocomplete="off" />
+        </div>
+        <div class="dropdown-list" id="tz-dropdown-list"></div>
+      </div>
+    </div>
+  </main>
+
+  <section class="celebration-overlay" id="celebration">
+    <h2 class="celebration-title" id="celeb-title">С Новым 2027 Годом!</h2>
+    <p class="celebration-wish">Пусть этот год принесёт в дом тепло, уют, искренний смех и настоящие чудеса! Пусть мечты сбываются легко, рядом всегда будут любимые люди, а каждый день сияет ярче праздничных огней! 🥂🎄✨</p>
+    <button class="btn" id="btn-back">↩ Вернуться к таймеру</button>
+  </section>
+
+  <div class="controls">
+    <button class="btn" id="btn-sound">🔇 Звук тиканья</button>
+    <button class="btn" id="btn-test">🎆 Тест Нового года</button>
+  </div>
+
+  <script>
+    const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const WORLD_CITIES = [
+      { id: 0, name: "Ваш часовой пояс", country: "Автоопределение", utc: "AUTO", tz: localTz, label: "Ваш город" },
+      { id: 1, name: "Киритимати", country: "Кирибати", utc: "UTC+14", tz: "Pacific/Kiritimati", label: "Киритимати" },
+      { id: 2, name: "Окленд", country: "Новая Зеландия", utc: "UTC+13", tz: "Pacific/Auckland", label: "Окленде" },
+      { id: 3, name: "Сува", country: "Фиджи", utc: "UTC+12", tz: "Pacific/Fiji", label: "Суве" },
+      { id: 4, name: "Сидней", country: "Австралия", utc: "UTC+11", tz: "Australia/Sydney", label: "Сиднее" },
+      { id: 5, name: "Владивосток", country: "Россия", utc: "UTC+10", tz: "Asia/Vladivostok", label: "Владивостоке" },
+      { id: 6, name: "Токио", country: "Япония / Сеул", utc: "UTC+9", tz: "Asia/Tokyo", label: "Токио" },
+      { id: 7, name: "Пекин", country: "Китай / Гонконг", utc: "UTC+8", tz: "Asia/Shanghai", label: "Пекине" },
+      { id: 8, name: "Бангкок", country: "Таиланд / Ханой", utc: "UTC+7", tz: "Asia/Bangkok", label: "Бангкоке" },
+      { id: 9, name: "Астана", country: "Казахстан / Ташкент", utc: "UTC+5", tz: "Asia/Almaty", label: "Астане" },
+      { id: 10, name: "Дубай", country: "ОАЭ / Баку / Тбилиси", utc: "UTC+4", tz: "Asia/Dubai", label: "Дубае" },
+      { id: 11, name: "Минск / Москва", country: "Беларусь / Россия / Стамбул", utc: "UTC+3", tz: "Europe/Minsk", label: "Минске и Москве" },
+      { id: 12, name: "Киев / Каир", country: "Украина / Египет / Афины", utc: "UTC+2", tz: "Europe/Kyiv", label: "Киеве" },
+      { id: 13, name: "Париж / Берлин", country: "Франция / Германия / Варшава", utc: "UTC+1", tz: "Europe/Paris", label: "Париже" },
+      { id: 14, name: "Лондон", country: "Великобритания / Лиссабон", utc: "UTC+0", tz: "Europe/London", label: "Лондоне" },
+      { id: 15, name: "Азорские о-ва", country: "Португалия", utc: "UTC-1", tz: "Atlantic/Azores", label: "Азорских островах" },
+      { id: 16, name: "Рио-де-Жанейро", country: "Бразилия / Буэнос-Айрес", utc: "UTC-3", tz: "America/Sao_Paulo", label: "Рио-де-Жанейро" },
+      { id: 17, name: "Сантьяго", country: "Чили / Каракас", utc: "UTC-4", tz: "America/Santiago", label: "Сантьяго" },
+      { id: 18, name: "Нью-Йорк", country: "США / Торонто", utc: "UTC-5", tz: "America/New_York", label: "Нью-Йорке" },
+      { id: 19, name: "Чикаго / Мехико", country: "США / Мексика", utc: "UTC-6", tz: "America/Chicago", label: "Чикаго" },
+      { id: 20, name: "Денвер", country: "США / Калгари", utc: "UTC-7", tz: "America/Denver", label: "Денвере" },
+      { id: 21, name: "Лос-Анджелес", country: "США / Ванкувер", utc: "UTC-8", tz: "America/Los_Angeles", label: "Лос-Анджелесе" },
+      { id: 22, name: "Анкоридж", country: "США (Аляска)", utc: "UTC-9", tz: "America/Anchorage", label: "Анкоридже" },
+      { id: 23, name: "Гонолулу", country: "США (Гавайи)", utc: "UTC-10", tz: "Pacific/Honolulu", label: "Гонолулу" },
+      { id: 24, name: "Паго-Паго", country: "Американское Самоа", utc: "UTC-11", tz: "Pacific/Pago_Pago", label: "Паго-Паго" }
+    ];
+
+    let selectedCity = WORLD_CITIES[0];
+    const selectWrapper = document.getElementById('custom-tz-select');
+    const selectTrigger = document.getElementById('tz-trigger');
+    const searchInput = document.getElementById('tz-search-input');
+    const dropdownList = document.getElementById('tz-dropdown-list');
+
+    let targetScroll = 0, currentScroll = 0, isScrolling = false;
+    function smoothStep() {
+      const diff = targetScroll - currentScroll;
+      if (Math.abs(diff) < 0.4) { currentScroll = targetScroll; dropdownList.scrollTop = currentScroll; isScrolling = false; return; }
+      currentScroll += diff * 0.16;
+      dropdownList.scrollTop = currentScroll;
+      requestAnimationFrame(smoothStep);
+    }
+    function startSmoothScroll(newTarget) {
+      const max = Math.max(0, dropdownList.scrollHeight - dropdownList.clientHeight);
+      targetScroll = Math.max(0, Math.min(max, newTarget));
+      if (!isScrolling) { isScrolling = true; requestAnimationFrame(smoothStep); }
+    }
+    dropdownList.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (!isScrolling) currentScroll = targetScroll = dropdownList.scrollTop;
+      startSmoothScroll(targetScroll + e.deltaY * 0.85);
+    }, { passive: false });
+
+    let lastTouchY = 0, touchVelocity = 0, lastTouchTime = 0, isTouching = false;
+    dropdownList.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      isTouching = true; isScrolling = false;
+      lastTouchY = e.touches[0].clientY;
+      currentScroll = targetScroll = dropdownList.scrollTop;
+      touchVelocity = 0; lastTouchTime = performance.now();
+    }, { passive: true });
+    dropdownList.addEventListener('touchmove', (e) => {
+      if (!isTouching || e.touches.length !== 1) return;
+      e.preventDefault();
+      const now = performance.now(), y = e.touches[0].clientY, dy = lastTouchY - y, dt = Math.max(1, now - lastTouchTime);
+      touchVelocity = dy / dt; lastTouchY = y; lastTouchTime = now;
+      const max = Math.max(0, dropdownList.scrollHeight - dropdownList.clientHeight);
+      currentScroll = targetScroll = Math.max(0, Math.min(max, dropdownList.scrollTop + dy));
+      dropdownList.scrollTop = currentScroll;
+    }, { passive: false });
+    dropdownList.addEventListener('touchend', () => {
+      if (!isTouching) return;
+      isTouching = false;
+      if (Math.abs(touchVelocity) > 0.15) startSmoothScroll(dropdownList.scrollTop + touchVelocity * 180);
+    });
+    dropdownList.addEventListener('scroll', () => { if (!isScrolling && !isTouching) currentScroll = targetScroll = dropdownList.scrollTop; });
+
+    const getShortTime = (tz) => new Intl.DateTimeFormat('ru-RU', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).format(new Date());
+
+    function renderDropdown(filter = '') {
+      const q = filter.trim().toLowerCase();
+      const list = WORLD_CITIES.filter(c => c.name.toLowerCase().includes(q) || c.country.toLowerCase().includes(q) || c.utc.toLowerCase().includes(q));
+      dropdownList.innerHTML = list.length ? '' : `<div class="dropdown-empty">Город не найден ❄️</div>`;
+      list.forEach(city => {
+        const el = document.createElement('div');
+        el.className = 'dropdown-item' + (city.id === selectedCity.id ? ' selected' : '');
+        el.innerHTML = `<div><span class="item-city">${city.name}</span><span class="item-sub">${city.country}</span></div><div class="item-right"><span class="item-live-clock">${getShortTime(city.tz)}</span><span class="item-utc-badge">${city.utc}</span></div>`;
+        el.addEventListener('click', () => { selectCity(city); closeDropdown(); });
+        dropdownList.appendChild(el);
+      });
+    }
+
+    function positionDropdown() {
+      const rect = selectTrigger.getBoundingClientRect(), viewportH = window.innerHeight;
+      const spaceBelow = viewportH - rect.bottom - 64, spaceAbove = rect.top - 56;
+      if (spaceBelow < 185 && spaceAbove > spaceBelow) {
+        selectWrapper.classList.add('drop-up');
+        dropdownList.style.maxHeight = Math.max(130, Math.min(260, spaceAbove - 56)) + 'px';
+      } else {
+        selectWrapper.classList.remove('drop-up');
+        dropdownList.style.maxHeight = Math.max(130, Math.min(260, spaceBelow - 56)) + 'px';
+      }
+    }
+
+    function openDropdown() {
+      searchInput.value = ''; renderDropdown(); positionDropdown(); selectWrapper.classList.add('open');
+      requestAnimationFrame(() => {
+        const sel = dropdownList.querySelector('.selected');
+        if (sel) { currentScroll = dropdownList.scrollTop; startSmoothScroll(sel.offsetTop - dropdownList.clientHeight / 2 + sel.clientHeight / 2); }
+        if (window.innerWidth > 640) searchInput.focus();
+      });
+    }
+    function closeDropdown() { selectWrapper.classList.remove('open'); isScrolling = false; }
+
+    selectTrigger.addEventListener('click', (e) => { e.stopPropagation(); selectWrapper.classList.contains('open') ? closeDropdown() : openDropdown(); });
+    searchInput.addEventListener('input', (e) => { isScrolling = false; dropdownList.scrollTop = currentScroll = targetScroll = 0; renderDropdown(e.target.value); });
+    searchInput.addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', (e) => { if (!selectWrapper.contains(e.target)) closeDropdown(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDropdown(); });
+
+    function getZonedParts(date, timeZone) {
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false }).formatToParts(date);
+      const map = {}; parts.forEach(p => { if (p.type !== 'literal') map[p.type] = parseInt(p.value, 10); });
+      if (map.hour === 24) map.hour = 0; return map;
+    }
+
+    function getTargetTimestamp(timeZone) {
+      const parts = getZonedParts(new Date(), timeZone), targetYear = parts.year + 1;
+      let guessUtc = Date.UTC(targetYear, 0, 1, 0, 0, 0);
+      for (let i = 0; i < 2; i++) {
+        const chk = getZonedParts(new Date(guessUtc), timeZone);
+        guessUtc += Date.UTC(targetYear, 0, 1, 0, 0, 0) - Date.UTC(chk.year, chk.month - 1, chk.day, chk.hour, chk.minute, chk.second);
+      }
+      return { targetTimestamp: guessUtc, targetYear };
+    }
+
+    let { targetTimestamp, targetYear } = getTargetTimestamp(selectedCity.tz);
+
+    function updateCityHeader() {
+      document.getElementById('trigger-city-name').textContent = selectedCity.name;
+      document.getElementById('trigger-utc-badge').textContent = selectedCity.utc;
+      const suffix = selectedCity.label === "Ваш город" ? "" : ` в ${selectedCity.label}`;
+      document.getElementById('main-title').textContent = `До Нового ${targetYear} года${suffix}`;
+      document.getElementById('celeb-title').textContent = `С Новым ${targetYear} Годом${suffix}!`;
+    }
+
+    function selectCity(city) {
+      selectedCity = city; ({ targetTimestamp, targetYear } = getTargetTimestamp(selectedCity.tz));
+      isNewYearReached = fireworksActive = false; celebrationEl.classList.remove('active');
+      Object.keys(currentValues).forEach(k => currentValues[k] = null);
+      updateCityHeader(); renderTick();
+    }
+    updateCityHeader();
+
+    const garland = document.getElementById('garland');
+    for (let i = 0; i < Math.floor(window.innerWidth / 46); i++) { const b = document.createElement('div'); b.className = 'bulb'; garland.appendChild(b); }
+
+    let soundEnabled = false, audioCtx = null;
+    function playTick() {
+      if (!soundEnabled) return;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = 'triangle'; osc.frequency.setValueAtTime(520, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(110, audioCtx.currentTime + 0.045);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.045);
+      osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.05);
+    }
+    function playChime() {
+      if (!soundEnabled) return;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.18);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime + idx * 0.18); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.18 + 1.4);
+        osc.connect(gain); gain.connect(audioCtx.destination); osc.start(audioCtx.currentTime + idx * 0.18); osc.stop(audioCtx.currentTime + idx * 0.18 + 1.45);
+      });
+    }
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+      soundEnabled = !soundEnabled; e.target.textContent = soundEnabled ? '🔊 Звук включён' : '🔇 Звук тиканья';
+      if (soundEnabled && !audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    });
+
+    const currentValues = { days: null, hours: null, minutes: null, seconds: null, single: null };
+    function updateFlipCard(id, formatted, animate = true) {
+      const card = document.getElementById(`card-${id}`), sizer = card.querySelector('.card-sizer');
+      const topStatic = card.querySelector('.top span'), bottomStatic = card.querySelector('.bottom span');
+      sizer.textContent = formatted;
+      if (id === 'single') card.classList.toggle('len-long', formatted.length >= 11);
+
+      if (!animate || currentValues[id] === null) {
+        currentValues[id] = formatted; card.querySelectorAll('.flip-top, .flip-bottom').forEach(el => el.remove());
+        topStatic.textContent = formatted; bottomStatic.textContent = formatted; return;
+      }
+      if (currentValues[id] === formatted) return;
+      const oldFormatted = currentValues[id]; currentValues[id] = formatted;
+
+      card.querySelectorAll('.flip-top, .flip-bottom').forEach(el => el.remove());
+      topStatic.textContent = formatted; bottomStatic.textContent = oldFormatted;
+
+      const flipTop = document.createElement('div'); flipTop.className = 'half top flip-top'; flipTop.innerHTML = `<span>${oldFormatted}</span>`;
+      const flipBottom = document.createElement('div'); flipBottom.className = 'half bottom flip-bottom'; flipBottom.innerHTML = `<span>${formatted}</span>`;
+      card.appendChild(flipTop); card.appendChild(flipBottom);
+      if (id === 'seconds' || id === 'single') playTick();
+
+      setTimeout(() => { if (currentValues[id] === formatted) bottomStatic.textContent = formatted; flipTop.remove(); flipBottom.remove(); }, 610);
+    }
+
+    function declOfNum(n, titles) {
+      n = Math.abs(n); const cases = [2, 0, 1, 1, 1, 2];
+      return titles[(n % 100 > 4 && n % 100 < 20) ? 2 : cases[(n % 10 < 5) ? n % 10 : 5]];
+    }
+
+    let currentMode = 'standard';
+    const standardWrapper = document.getElementById('standard-wrapper'), singleWrapper = document.getElementById('single-wrapper');
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active'); currentMode = btn.dataset.mode; currentValues.single = null;
+        standardWrapper.style.display = currentMode === 'standard' ? '' : 'none';
+        singleWrapper.style.display = currentMode === 'standard' ? 'none' : 'flex';
+        if (selectWrapper.classList.contains('open')) positionDropdown();
+        renderTick();
+      });
+    });
+
+    let isNewYearReached = false, lastLocalTime = '';
+    const fmtSpaces = (num) => num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
+    function renderTick() {
+      const nowMs = Date.now();
+      const localStr = new Intl.DateTimeFormat('ru-RU', { timeZone: selectedCity.tz, hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(nowMs));
+      if (localStr !== lastLocalTime) { lastLocalTime = localStr; document.getElementById('city-local-time').textContent = `Сейчас там: ${localStr}`; }
+
+      if (isNewYearReached) return;
+      const diff = targetTimestamp - nowMs;
+      if (diff <= 0) { triggerCelebration(); return; }
+
+      if (currentMode === 'standard') {
+        const d = Math.floor(diff / 86400000), h = Math.floor((diff / 3600000) % 24), m = Math.floor((diff / 60000) % 60), s = Math.floor((diff / 1000) % 60);
+        updateFlipCard('days', String(d).padStart(2, '0')); updateFlipCard('hours', String(h).padStart(2, '0'));
+        updateFlipCard('minutes', String(m).padStart(2, '0')); updateFlipCard('seconds', String(s).padStart(2, '0'));
+        document.getElementById('label-days').textContent = declOfNum(d, ['День', 'Дня', 'Дней']);
+        document.getElementById('label-hours').textContent = declOfNum(h, ['Час', 'Часа', 'Часов']);
+        document.getElementById('label-minutes').textContent = declOfNum(m, ['Минута', 'Минуты', 'Минут']);
+        document.getElementById('label-seconds').textContent = declOfNum(s, ['Секунда', 'Секунды', 'Секунд']);
+      } else if (currentMode === 'hours') {
+        const val = Math.floor(diff / 3600000); updateFlipCard('single', fmtSpaces(val));
+        document.getElementById('label-single').textContent = declOfNum(val, ['Час до праздника', 'Часа до праздника', 'Часов до праздника']);
+      } else if (currentMode === 'minutes') {
+        const val = Math.floor(diff / 60000); updateFlipCard('single', fmtSpaces(val));
+        document.getElementById('label-single').textContent = declOfNum(val, ['Минута до праздника', 'Минуты до праздника', 'Минут до праздника']);
+      } else if (currentMode === 'seconds') {
+        const val = Math.floor(diff / 1000); updateFlipCard('single', fmtSpaces(val));
+        document.getElementById('label-single').textContent = declOfNum(val, ['Секунда до праздника', 'Секунды до праздника', 'Секунд до праздника']);
+      } else if (currentMode === 'ms') {
+        updateFlipCard('single', fmtSpaces(diff), false);
+        document.getElementById('label-single').textContent = 'Миллисекунд до Нового года';
+      }
+    }
+    (function loop() { renderTick(); requestAnimationFrame(loop); })();
+
+    const celebrationEl = document.getElementById('celebration');
+    let fireworksActive = false;
+    function triggerCelebration() { isNewYearReached = fireworksActive = true; closeDropdown(); celebrationEl.classList.add('active'); playChime(); }
+    document.getElementById('btn-test').addEventListener('click', triggerCelebration);
+    document.getElementById('btn-back').addEventListener('click', () => {
+      isNewYearReached = fireworksActive = false; celebrationEl.classList.remove('active');
+      Object.keys(currentValues).forEach(k => currentValues[k] = null); renderTick();
+    });
+
+    const snowCanvas = document.getElementById('snow-canvas'), sCtx = snowCanvas.getContext('2d');
+    const fwCanvas = document.getElementById('fireworks-canvas'), fCtx = fwCanvas.getContext('2d');
+    let width = snowCanvas.width = fwCanvas.width = window.innerWidth;
+    let height = snowCanvas.height = fwCanvas.height = window.innerHeight;
+
+    const flakes = Array.from({ length: 110 }, () => ({ x: Math.random() * width, y: Math.random() * height, r: Math.random() * 3 + 1, vy: Math.random() * 1.1 + 0.4, vx: Math.random() * 0.5 - 0.25, a: Math.random() * 0.7 + 0.2 }));
+    function drawSnow() {
+      sCtx.clearRect(0, 0, width, height);
+      flakes.forEach(f => {
+        sCtx.beginPath(); sCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2); sCtx.fillStyle = `rgba(255,255,255,${f.a})`; sCtx.fill();
+        f.y += f.vy; f.x += f.vx + Math.sin(f.y * 0.01) * 0.25;
+        if (f.y > height) { f.y = -5; f.x = Math.random() * width; }
+      });
+      requestAnimationFrame(drawSnow);
+    }
+    drawSnow();
+
+    let particles = [];
+    const colors = ['#f5d061', '#ff3b5c', '#06d6a0', '#4cc9f0', '#ffffff', '#ff9f1c'];
+    function spawnFirework(x, y) {
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      for (let i = 0; i < 60; i++) {
+        const ang = (Math.PI * 2 * i) / 60, spd = Math.random() * 5 + 1.5;
+        particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, alpha: 1, color, decay: Math.random() * 0.015 + 0.012 });
+      }
+    }
+    function drawFireworks() {
+      fCtx.globalCompositeOperation = 'destination-out'; fCtx.fillStyle = 'rgba(0,0,0,0.18)'; fCtx.fillRect(0, 0, width, height);
+      fCtx.globalCompositeOperation = 'lighter';
+      if (fireworksActive && Math.random() < 0.06) spawnFirework(Math.random() * width * 0.8 + width * 0.1, Math.random() * height * 0.5 + height * 0.1);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.alpha -= p.decay;
+        if (p.alpha <= 0) { particles.splice(i, 1); continue; }
+        fCtx.beginPath(); fCtx.arc(p.x, p.y, 2.3, 0, Math.PI * 2); fCtx.fillStyle = p.color; fCtx.globalAlpha = p.alpha; fCtx.fill();
+      }
+      fCtx.globalAlpha = 1; requestAnimationFrame(drawFireworks);
+    }
+    drawFireworks();
+
+    window.addEventListener('resize', () => {
+      width = snowCanvas.width = fwCanvas.width = window.innerWidth;
+      height = snowCanvas.height = fwCanvas.height = window.innerHeight;
+      if (selectWrapper.classList.contains('open')) positionDropdown();
+    });
+  </script>
+</body>
+</html>
